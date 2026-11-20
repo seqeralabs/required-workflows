@@ -3,10 +3,6 @@
 Workflows that a GitHub enterprise ruleset requires on other repositories. They
 run in the target repository's context, so the target repos need no copy of them.
 
-This repository is **public** on purpose: GitHub only lets a repository require a
-workflow from a repository that is at least as visible, and some of the target
-repositories are public. Keep it free of secrets and internal details.
-
 | Workflow | Trigger | Purpose |
 |---|---|---|
 | `required-pr-title` | PR opened/synchronize/reopened, merge queue | Requires a [Conventional Commits](https://www.conventionalcommits.org/) type in the PR title (`type(scope)!: subject`). Warns when the title has no Jira key or `NOTASK` (set `REQUIRE_TICKET` to `"true"` to enforce it). Exempts Renovate, Dependabot and GitHub Actions PRs, and `[release]` titles. |

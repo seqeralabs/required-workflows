@@ -1,8 +1,6 @@
 # Baseline PR title check, enforced by an enterprise ruleset on every repo that
 # the ruleset targets (SEC-1587). It runs from this repo, so the
-# target repos need no copy of it. This repo is public because a workflow can
-# only be required from a repo at least as visible as the target, and some
-# targets are public. Repos keep their own, stricter title linters
+# target repos need no copy of it. Repos keep their own, stricter title linters
 # (allowed scopes, required tickets) alongside this one.
 #
 # Rules:

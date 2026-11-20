@@ -1,0 +1,90 @@
+# Baseline PR title check, enforced by an enterprise ruleset on every repo that
+# the ruleset targets (SEC-1587). It runs from this repo, so the
+# target repos need no copy of it. This repo is public because a workflow can
+# only be required from a repo at least as visible as the target, and some
+# targets are public. Repos keep their own, stricter title linters
+# (allowed scopes, required tickets) alongside this one.
+#
+# Rules:
+#   - Title must start with a conventional commit type: type(scope)!: subject
+#   - A Jira key (ABC-123) or NOTASK is recommended; set REQUIRE_TICKET to "true"
+#     to make it mandatory once teams have adopted it.
+#   - Exempt: bot-authored PRs (Renovate, Dependabot, GitHub Actions) and
+#     [release] titles used by the release convention.
+#
+# Rulesets only start required workflows on opened, synchronize and reopened, so
+# editing the title does not trigger a new run, and a re-run replays the original
+# event payload. The check therefore reads the current title from the API: after
+# fixing the title, "Re-run jobs" validates the new one.
+#
+# No third-party actions and no checkout. The token is read-only (pull-requests:
+# read) and the title is passed through an env var, so it is never interpolated
+# into the script.
+name: "Required PR title"
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+  merge_group:
+
+permissions:
+  pull-requests: read
+
+jobs:
+  pr-title:
+    name: Required PR title
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check title
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_TITLE: ${{ github.event.pull_request.title }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          REQUIRE_TICKET: "false"
+        run: |
+          set -euo pipefail
+
+          if [[ "$EVENT_NAME" == "merge_group" ]]; then
+            echo "Merge queue run: titles were checked on the pull requests."
+            exit 0
+          fi
+
+          # Current title, not the one in the (possibly replayed) event payload.
+          if ! TITLE="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq .title)"; then
+            echo "::warning title=PR title::Could not fetch the current title from the API; checking the title from the event instead."
+            TITLE="$EVENT_TITLE"
+          fi
+          echo "Checking title: $TITLE"
+
+          case "$AUTHOR" in
+            seqeralabs-renovate\[bot\]|dependabot\[bot\]|github-actions\[bot\])
+              echo "Bot-authored PR ($AUTHOR): exempt."
+              exit 0 ;;
+          esac
+
+          shopt -s nocasematch
+          if [[ "$TITLE" == *"[release]"* ]]; then
+            echo "Release PR: exempt."
+            exit 0
+          fi
+          shopt -u nocasematch
+
+          types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|tweak|bump|release'
+          if ! printf '%s' "$TITLE" | grep -Eq "^(${types})(\([^)]+\))?!?: [^ ]"; then
+            echo "::error title=PR title::Title must follow 'type(scope): subject [TICKET]', e.g. 'fix(auth): handle expired tokens [SEC-123]'. Allowed types: ${types//|/, }. Fix the title, then click 'Re-run jobs' on this check."
+            exit 1
+          fi
+
+          if ! printf '%s' "$TITLE" | grep -Eq '(^|[^A-Za-z0-9])([A-Z][A-Z0-9]+-[0-9]+|NOTASK)([^A-Za-z0-9]|$)'; then
+            if [[ "$REQUIRE_TICKET" == "true" ]]; then
+              echo "::error title=PR title::Add a Jira key (e.g. [SEC-123]) or [NOTASK] to the title, then click 'Re-run jobs' on this check."
+              exit 1
+            fi
+            echo "::warning title=PR title::No Jira key or NOTASK in the title. Add one (e.g. [SEC-123]) to link the change to a ticket."
+          fi
+
+          echo "PR title OK."

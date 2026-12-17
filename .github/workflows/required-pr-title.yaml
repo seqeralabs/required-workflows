@@ -71,7 +71,7 @@ jobs:
           fi
           shopt -u nocasematch
 
-          types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|tweak|bump|release'
+          types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|tweak|bump|release|deploy'
           if ! printf '%s' "$TITLE" | grep -Eq "^(${types})(\([^)]+\))?!?: [^ ]"; then
             echo "::error title=PR title::Title must follow 'type(scope): subject [TICKET]', e.g. 'fix(auth): handle expired tokens [SEC-123]'. Allowed types: ${types//|/, }. Fix the title, then click 'Re-run jobs' on this check."
             exit 1
